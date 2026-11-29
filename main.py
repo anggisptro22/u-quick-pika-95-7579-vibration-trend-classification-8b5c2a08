@@ -116,7 +116,7 @@ def solve(t, v):
     m = len(gV)
 
     # robust noise scale from residuals against the rolling median
-    res = sorted(abs(v - s) for v, s in zip(gV, S))
+    res = sorted(abs(x - s) for x, s in zip(gV, S))
     sigma = max(median(res) * 1.4826, 1e-9)
 
     q1 = max(5, m // 4)
@@ -124,16 +124,6 @@ def solve(t, v):
     B1 = median(S[-q1:])
     M = max(S)
     tol = max(0.15 * max(abs(B0), abs(B1)), 4 * sigma)
-
-    def onset_persistent(thresh):
-        """First smoothed time where S crosses thresh and stays above
-        B0 + 0.8*sigma afterwards (a lasting departure)."""
-        floor_keep = B0 + 0.8 * sigma
-        for i in range(m):
-            if S[i] > thresh:
-                if all(s >= floor_keep for s in S[i:]):
-                    return gT[i]
-        return None
 
     def onset_elev(thresh):
         for i in range(m):
@@ -148,7 +138,6 @@ def solve(t, v):
 
     if abs(B1 - B0) <= tol:
         # level returns: either a spike or transient noise
-        # count readings clearly elevated
         cnt = sum(1 for x in gV if x > elevated)
         if cnt >= 3 and M > B0 + 4 * sigma:
             # Rule C: clear upward departure only at the very end -> insufficient
@@ -170,7 +159,7 @@ def solve(t, v):
                 return "no_change", None
             post = [tt for tt, vv in zip(gT, gV) if tt >= on]
             if len(post) < 7 or (post[-1] - post[0]) < 14:
-                return "insufficient_data", None
+                return "no_change", None
             pre = [tt for tt, vv in zip(gT, gV) if tt < on]
             if len(pre) < 6 or (pre[-1] - pre[0]) < 10:
                 return "insufficient_data", None
@@ -215,8 +204,6 @@ def solve(t, v):
     if len(post) < 7 or (post[-1] - post[0]) < 14:
         return "insufficient_data", None
 
-    # sustained rise vs step: is it still climbing at the end?
-    # slope over the change segment vs slope over the final 20%
     seg_t = [tt for tt in gT if tt >= on]
     seg_v = [vv for tt, vv in zip(gT, gV) if tt >= on]
     s1 = lin_slope(seg_t, seg_v)
