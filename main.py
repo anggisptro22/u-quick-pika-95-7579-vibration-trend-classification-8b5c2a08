@@ -53,7 +53,8 @@ def lin_slope(ts, vs):
 
 def find_active_threshold(vs):
     """Cut floor (inactive) readings from active ones via the largest
-    multiplicative (log) gap below the median; else a small fraction of p75."""
+    multiplicative (log) gap below the median (verified as genuinely floor-like);
+    else a small fraction of p75."""
     s = sorted(vs)
     n = len(s)
     p50 = percentile(s, 0.5)
@@ -69,8 +70,14 @@ def find_active_threshold(vs):
         if best is None or g > best[0]:
             best = (g, a, b)
     if best and best[0] >= 0.15:
-        thr = math.sqrt(best[1] * best[2])
-        return thr
+        lower = [x for x in s if x <= best[1]]
+        above = [x for x in s if x >= best[2]]
+        if lower and above:
+            mean_lower = sum(lower) / len(lower)
+            med_above = median(above)
+            spread_ratio = (max(lower) - min(lower)) / mean_lower if mean_lower > 0 else (0.0 if max(lower) == 0 else float('inf'))
+            if mean_lower < 0.35 * med_above and spread_ratio < 3.0:
+                return math.sqrt(best[1] * best[2])
     return 0.05 * p75
 
 
@@ -162,7 +169,7 @@ def solve(t, v):
                 return "no_change", None
             pre = [tt for tt, vv in zip(gT, gV) if tt < on]
             if len(pre) < 6 or (pre[-1] - pre[0]) < 10:
-                return "insufficient_data", None
+                return "no_change", None
             return "spike_recovery", on
         return "no_change", None
 
